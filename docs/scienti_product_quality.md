@@ -33,7 +33,7 @@ llaves ni su orden en KahiBase, ni modifica el catálogo compartido.
 - Los tipos ImpactU usan una entrada por etiqueta, sin niveles ni parent
   nativos; los tipos de origen conservan sus contextos diferentes.
 
-El normalizador es `scienti-entity-normalizer-v6`, el pipeline es v18 y los
+El normalizador es `scienti-entity-normalizer-v7` (v7 agrega titulares, fecha de solicitud y jurisdicción de patentes), el pipeline es v18 y los
 grafos de proyectos y patentes son v2. Los controles de mediciones incluyen la versión de calidad
 en su configuración para impedir reanudar checkpoints con la política previa.
 La publicación final rechaza títulos de relleno, fechas inválidas y falta de

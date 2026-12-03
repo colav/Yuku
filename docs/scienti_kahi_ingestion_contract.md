@@ -65,6 +65,24 @@ de una afiliación Kahi: primero se resuelve el grupo y luego una institución
 Una referencia no vacía que no pueda resolverse es una anomalía crítica. No se
 crean personas o grupos silenciosamente durante la ingestión de productos.
 
+### Titulares, fecha de solicitud y jurisdicción de patentes (normalizador v7)
+
+Desde `scienti-entity-normalizer-v7` cada patente publica los campos que Kahi
+agrega a `empty_patent` (`yuku/scienti_patent_fields.py`):
+
+| Campo | Origen | Regla |
+|---|---|---|
+| `applicants` | `applicant` (CvLAC) y `holder` (GrupLAC) | `{name, source: "minciencias", provenance: cvlac\|gruplac[, type: "person"]}`. Se descartan oficinas de patentes (SIC, USPTO, INPI, OMPI…), marcadores ("patente") y porcentajes; se separan cotitulares solo si cada parte es una organización o un autor del registro; `type: "person"` solo si coincide con un autor. |
+| `date_filed`, `year_filed` | `presentation_date` de CvLAC | Epoch a medianoche de Bogotá. Coincide con la fecha de solicitud de la oficina en la mayoría de patentes cruzadas con Lens. El año de GrupLAC no se usa: es un año declarado del producto. Al unir ocurrencias gana la fecha más temprana. |
+| `jurisdiction` | `country` | Código ISO 3166-1 alfa-2; `null` si el país no se reconoce. |
+| `external_ids` | `registration_number` | `{provenance: minciencias, source: registration_number, id}`. |
+| `authors[].affiliations[].name` | "Institución" de CvLAC | Evidencia del propietario del CvLAC cuando no es una oficina de patentes. |
+
+Los nombres de `applicants` y de la institución **no son referencias
+obligatorias**: Kahi los resuelve contra `affiliations` cuando hay una
+coincidencia única y conserva el nombre con `id: null` cuando no la hay. No son
+una anomalía crítica.
+
 ## Materializador de personas
 
 Yuku publica `scienti_persons_final_<run>` desde los 437.606 `COD_RH` válidos

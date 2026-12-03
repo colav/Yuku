@@ -28,6 +28,9 @@ from yuku.scienti_product_quality import (
     clean_product_text, explicit_language, placeholder_title,
     reconcile_project_dates, date_consensus, actual_date,
 )
+from yuku.scienti_patent_fields import (
+    PATENT_CONTRACT_FIELDS, merge_applicants, merge_filing, patent_fields,
+)
 from yuku.scienti_routing import (
     ENTITY_ROUTER_VERSION,
     GRUPLAC_DIRECTED_SECTIONS,
@@ -40,7 +43,7 @@ from yuku.scienti_routing import (
 
 
 ENTITY_SCHEMA_VERSION = "kahi-scienti-entities-v1"
-ENTITY_NORMALIZER_VERSION = "scienti-entity-normalizer-v6"
+ENTITY_NORMALIZER_VERSION = "scienti-entity-normalizer-v7"
 ENTITY_RUNS = "scienti_entity_normalization_runs"
 ENTITY_AUDITS = "scienti_entity_normalization_audits"
 BOGOTA = ZoneInfo("America/Bogota")
@@ -273,6 +276,10 @@ def _merge_authors(values: Iterable[dict[str, Any]]) -> tuple[list[dict[str, Any
             continue
         selected = max(candidates, key=lambda value: (bool(value.get("id")), len(str(value.get("full_name") or ""))))
         selected = deepcopy(selected)
+        selected["affiliations"] = _unique_dicts(
+            [item for value in candidates for item in value.get("affiliations") or []],
+            _dict_key,
+        )
         if identifiers:
             selected["id"] = identifiers[0]
         authors.append(selected)
@@ -337,7 +344,8 @@ def empty_kahi_patent() -> dict[str, Any]:
     return {
         "titles": [], "updated": [], "types": [], "external_ids": [],
         "external_urls": [], "author_count": 0, "authors": [],
-        "ranking": [], "groups": [],
+        "ranking": [], "groups": [], "applicants": [],
+        "date_filed": None, "year_filed": None, "jurisdiction": None,
     }
 
 
@@ -665,9 +673,33 @@ def normalize_occurrence(
                 "type": route["impactu_type"],
             }
         )
+    if entity == "patents":
+        _apply_patent_fields(document, record, source_kind, profile_id)
     from yuku.scienti_types import materialize_types
     materialize_types(document, entity=entity)
     return document
+
+
+def _apply_patent_fields(
+    document: dict[str, Any], record: dict[str, Any], source_kind: str, profile_id: str
+) -> None:
+    """Applicants, filing date, jurisdiction, registration and owner institution."""
+    fields = patent_fields(
+        record, source_kind,
+        [str(author.get("full_name") or "") for author in document.get("authors") or []],
+    )
+    for field in PATENT_CONTRACT_FIELDS:
+        document[field] = fields[field]
+    for item in fields["external_ids"]:
+        if item not in document["external_ids"]:
+            document["external_ids"].append(item)
+    if fields["institution"] and source_kind == "cvlac" and profile_id:
+        evidence = {"name": fields["institution"]}
+        for author in document.get("authors") or []:
+            if str(author.get("id") or "") == profile_id:
+                affiliations = author.setdefault("affiliations", [])
+                if evidence not in affiliations:
+                    affiliations.append(evidence)
 
 
 def _unmaterialized_detail(
@@ -736,6 +768,12 @@ def merge_entity_documents(left: dict[str, Any], right: dict[str, Any]) -> dict[
         authors, role_resolutions = _resolve_thesis_roles(authors)
     output["authors"] = authors
     output["author_count"] = len(authors)
+    if any(field in value for value in (output, right) for field in PATENT_CONTRACT_FIELDS):
+        output["applicants"] = merge_applicants(
+            output.get("applicants") or [], right.get("applicants") or []
+        )
+        output["date_filed"], output["year_filed"] = merge_filing(output, right)
+        output["jurisdiction"] = output.get("jurisdiction") or right.get("jurisdiction")
     for field in (
         "abstract", "date_init", "date_end", "year_init", "year_end",
         "date_held", "year_held", "date_published", "year_published",

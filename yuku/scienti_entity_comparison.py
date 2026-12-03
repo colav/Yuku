@@ -44,6 +44,7 @@ SNAPSHOT_REFRESH_NORMALIZER_VERSIONS = (
     "scienti-entity-normalizer-v4",
     "scienti-entity-normalizer-v5",
     "scienti-entity-normalizer-v6",
+    "scienti-entity-normalizer-v7",
 )
 ENTITY_COMPARISONS = "scienti_entity_version_comparisons"
 ENTITY_COMPARISON_ANOMALIES = "scienti_entity_version_comparison_anomalies"
